@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>颜文字工坊</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#6750A4" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <div id="app">
+
+    <!-- ==================== 顶部栏 ==================== -->
+    <header class="app-bar">
+      <h1 class="app-title">✧ 颜文字工坊 ✧</h1>
+      <div class="app-actions">
+        <button class="m3-btn-filled" id="saveBtn">💾 保存</button>
+      </div>
+    </header>
+
+    <!-- ==================== 预览区 ==================== -->
+    <section class="preview-section">
+      <div class="preview-card m3-card">
+        <div class="preview-label">预览</div>
+        <div class="preview-kaomoji" id="previewDisplay">^_^</div>
+        <div class="preview-hint">👆 点击复制</div>
+      </div>
+    </section>
+
+    <!-- ==================== 重置按钮行 ==================== -->
+    <div class="reset-row">
+      <button class="m3-btn-text reset-btn" id="resetBtn">🔄 重置所有零件</button>
+    </div>
+
+    <!-- ==================== 零件卡片（Tab 模式） ==================== -->
+    <section class="parts-card-section">
+      <div class="parts-card m3-card">
+        <!-- Tab 栏（横向滚动） -->
+        <div class="parts-tabs" id="partsTabs">
+          <!-- 由 JS 动态渲染 -->
+        </div>
+        <!-- 当前模块名称 -->
+        <div class="parts-current-label" id="currentPartLabel">左眼</div>
+        <!-- 零件选项 -->
+        <div class="parts-options-container" id="partsOptionsContainer">
+          <!-- 由 JS 动态渲染 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 已保存列表 ==================== -->
+    <section class="saved-section">
+      <div class="saved-header">
+        <span>📦 我的收藏</span>
+        <span class="saved-count" id="savedCount">0</span>
+      </div>
+      <div id="savedList" class="saved-list">
+        <!-- 动态渲染 -->
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ============================================================
+  自制保存弹窗（M3 Bottom Sheet）
+  ============================================================ -->
+  <div class="m3-scrim" id="saveDialogScrim">
+    <div class="m3-bottom-sheet" id="saveDialog">
+      <div class="bottom-sheet-handle"></div>
+      <h3 class="bottom-sheet-title">💾 保存颜文字</h3>
+      
+      <div class="bottom-sheet-field">
+        <label for="dialogName">名称</label>
+        <input type="text" id="dialogName" class="m3-text-field" placeholder="我的颜文字" value="我的颜文字" />
+      </div>
+
+      <div class="bottom-sheet-field">
+        <label for="dialogCategory">类别</label>
+        <select id="dialogCategory" class="m3-text-field m3-select">
+          <!-- 由 JS 动态填充 -->
+        </select>
+      </div>
+
+      <div class="bottom-sheet-actions">
+        <button class="m3-btn-text" id="dialogCancelBtn">取消</button>
+        <button class="m3-btn-filled" id="dialogConfirmBtn">💾 保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Toast 提示 ==================== -->
+  <div id="toast" class="m3-toast"></div>
+
+
+  <!-- ============================================================
+  主线程 JavaScript
+  ============================================================ -->
+  <script>
+    'use strict';
+
+    // =============================================================
+    // 1. 默认零件库
+    // =============================================================
+    const DEFAULT_PARTS_LIBRARY = {
+      leftDecoration: ['', '✧', '★', '☆', '♪', '♫', '☀', '☁', '♥', '❀', '🌸'],
+      leftArm: ['', 'ヽ', 'ヾ', 'ノ', '⌒', 'ﾉ', '\\', '//', '八', '╭', '╮', '⊂', '⊃'],
+      leftFaceBorder: ['', '(', '[', '{', 'ᕦ', 'ᕥ', '╯', '>', '<', '｀', '´'],
+      leftCheek: ['', '✿', '♥', '*', '´', '｀', '、', '。', '•'],
+      leftEye: ['^', '◕', '⊙', '@', '*', 'T', '-', '>', '<', '=', 'x', 'X', '・', '◉', '❀', '｀', '´', '°', 'ᗜ', '▽', '∀',
+        '∇'
+      ],
+      mouth: ['_', '-', 'ω', '∀', '▽', '◡', 'v', 'Д', 'д', '皿', '益', '◠', '‿', 'ᴗ', '︿', '⌣', '⌒', '∇', 'ε', '3', '｀'],
+      rightEye: ['^', '◕', '⊙', '@', '*', 'T', '-', '>', '<', '=', 'x', 'X', '・', '◉', '❀', '｀', '´', '°', 'ᗜ', '▽', '∀',
+        '∇'
+      ],
+      rightCheek: ['', '✿', '♥', '*', '´', '｀', '、', '。', '•'],
+      rightFaceBorder: ['', ')', ']', '}', 'ᕦ', 'ᕥ', '╯', '<', '>', '｀', '´'],
+      rightArm: ['', 'ヽ', 'ヾ', 'ノ', '⌒', 'ﾉ', '/', '//', '八', '╭', '╮', '⊂', '⊃'],
+      rightDecoration: ['', '✧', '★', '☆', '♪', '♫', '☀', '☁', '♥', '❀', '🌸']
+    };
+
+    const PART_LABELS = {
+      leftDecoration: '左装饰',
+      leftArm: '左手臂',
+      leftFaceBorder: '左边界',
+      leftCheek: '左脸颊',
+      leftEye: '左眼',
+      mouth: '嘴巴',
+      rightEye: '右眼',
+      rightCheek: '右脸颊',
+      rightFaceBorder: '右边界',
+      rightArm: '右手臂',
+      rightDecoration: '右装饰'
+    };
+
+    const PART_ORDER = [
+      'leftDecoration',
+      'leftArm',
+      'leftFaceBorder',
+      'leftCheek',
+      'leftEye',
+      'mouth',
+      'rightEye',
+      'rightCheek',
+      'rightFaceBorder',
+      'rightArm',
+      'rightDecoration'
+    ];
+
+    const CATEGORIES = [
+      '😊 Joy',
+      '😢 Sad',
+      '😤 Angry',
+      '😳 Embarrassment',
+      '😴 Sleepy',
+      '🤔 Thinking',
+      '💕 Love',
+      '🎉 Celebration',
+      '✨ Cute',
+      '📦 Custom'
+    ];
+
+    // =============================================================
+    // 2. 状态管理
+    // =============================================================
+    let currentParts = {};
+    let savedList = [];
+    let db = null;
+    let currentPartIndex = 4; // 默认左眼
+
+    // =============================================================
+    // 3. IndexedDB 操作
+    // =============================================================
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open('KaomojiDB', 1);
+        request.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('kaomoji')) {
+            const store = db.createObjectStore('kaomoji', { keyPath: 'id' });
+            store.createIndex('category', 'category', { unique: false });
+            store.createIndex('timestamp', 'timestamp', { unique: false });
+          }
+        };
+        request.onsuccess = (e) => resolve(e.target.result);
+        request.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function saveKaomoji(record) {
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction(['kaomoji'], 'readwrite');
+        const store = transaction.objectStore('kaomoji');
+        const request = store.put(record);
+        request.onsuccess = () => resolve();
+        request.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function deleteKaomoji(id) {
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction(['kaomoji'], 'readwrite');
+        const store = transaction.objectStore('kaomoji');
+        const request = store.delete(id);
+        request.onsuccess = () => resolve();
+        request.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function getAllKaomoji() {
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction(['kaomoji'], 'readonly');
+        const store = transaction.objectStore('kaomoji');
+        const index = store.index('timestamp');
+        const request = index.openCursor(null, 'prev');
+        const results = [];
+        request.onsuccess = (e) => {
+          const cursor = e.target.result;
+          if (cursor) {
+            results.push(cursor.value);
+            cursor.continue();
+          } else {
+            resolve(results);
+          }
+        };
+        request.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    // =============================================================
+    // 4. 核心功能
+    // =============================================================
+    function loadPartsLibrary() {
+      return DEFAULT_PARTS_LIBRARY;
+    }
+
+    function buildKaomoji(parts) {
+      let result = '';
+      for (const key of PART_ORDER) {
+        result += parts[key] || '';
+      }
+      return result || '(｡･ω･｡)';
+    }
+
+    function updatePreview() {
+      const display = document.getElementById('previewDisplay');
+      const kaomoji = buildKaomoji(currentParts);
+      display.textContent = kaomoji;
+      try {
+        localStorage.setItem('kaomoji_edit_state', JSON.stringify(currentParts));
+      } catch (_) { /* ignore */ }
+    }
+
+    function initCurrentParts() {
+      const partsLib = loadPartsLibrary();
+      const defaults = {};
+      for (const key of PART_ORDER) {
+        if (key === 'leftEye' || key === 'rightEye' || key === 'mouth') {
+          const candidates = partsLib[key].filter(s => s !== '');
+          defaults[key] = candidates.length > 0 ? candidates[0] : '';
+        } else {
+          defaults[key] = '';
+        }
+      }
+
+      let savedState = null;
+      try {
+        const raw = localStorage.getItem('kaomoji_edit_state');
+        if (raw) savedState = JSON.parse(raw);
+      } catch (_) { /* ignore */ }
+
+      if (savedState) {
+        for (const key of PART_ORDER) {
+          if (savedState[key] !== undefined) {
+            defaults[key] = savedState[key];
+          }
+        }
+      }
+      currentParts = defaults;
+    }
+
+    // =============================================================
+    // 5. 渲染 Tab 栏 + 零件卡片
+    // =============================================================
+    function renderPartsTabs() {
+      const container = document.getElementById('partsTabs');
+      container.innerHTML = '';
+
+      for (let i = 0; i < PART_ORDER.length; i++) {
+        const key = PART_ORDER[i];
+        const label = PART_LABELS[key] || key;
+        const tab = document.createElement('button');
+        tab.className = 'm3-tab';
+        if (i === currentPartIndex) tab.classList.add('active');
+        tab.textContent = label;
+        tab.dataset.index = i;
+
+        tab.addEventListener('click', () => {
+          currentPartIndex = i;
+          renderPartsTabs();
+          renderPartsCard();
+        });
+
+        container.appendChild(tab);
+      }
+
+      // 滚动到当前激活的 Tab
+      const activeTab = container.querySelector('.m3-tab.active');
+      if (activeTab) {
+        setTimeout(() => {
+          activeTab.scrollIntoView({
+            behavior: 'smooth',
+            block: 'nearest',
+            inline: 'center'
+          });
+        }, 50);
+      }
+    }
+
+    function renderPartsCard() {
+      const partsLib = loadPartsLibrary();
+      const currentKey = PART_ORDER[currentPartIndex];
+      const label = PART_LABELS[currentKey] || currentKey;
+      const options = partsLib[currentKey] || [];
+      const currentVal = currentParts[currentKey] || '';
+
+      document.getElementById('currentPartLabel').textContent = label;
+
+      const container = document.getElementById('partsOptionsContainer');
+      container.innerHTML = '';
+
+      for (const opt of options) {
+        const chip = document.createElement('button');
+        chip.className = 'm3-chip';
+        if (opt === currentVal) chip.classList.add('active');
+        chip.textContent = opt || '▢';
+        chip.dataset.value = opt;
+        chip.dataset.partKey = currentKey;
+
+        chip.addEventListener('click', () => {
+          currentParts[currentKey] = opt;
+          updatePreview();
+          renderPartsCard();
+        });
+
+        container.appendChild(chip);
+      }
+    }
+
+    // =============================================================
+    // 6. 渲染已保存列表
+    // =============================================================
+    function renderSavedList() {
+      const container = document.getElementById('savedList');
+      const countEl = document.getElementById('savedCount');
+      countEl.textContent = savedList.length;
+
+      if (savedList.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <span>🫙 还没有保存的颜文字</span>
+            <span class="empty-hint">组装好之后点击「保存」吧！</span>
+          </div>
+        `;
+        return;
+      }
+
+      const groups = {};
+      for (const item of savedList) {
+        const cat = item.category || '📦 未分类';
+        if (!groups[cat]) groups[cat] = [];
+        groups[cat].push(item);
+      }
+
+      let html = '';
+      for (const [cat, items] of Object.entries(groups)) {
+        html += `<div class="saved-group"><div class="saved-group-label">${cat}</div>`;
+        for (const item of items) {
+          const kaomoji = buildKaomoji(item.parts);
+          html += `
+            <div class="saved-item m3-card" data-id="${item.id}">
+              <span class="saved-item-name">${escapeHtml(item.name || '未命名')}</span>
+              <span class="saved-item-kaomoji">${escapeHtml(kaomoji)}</span>
+              <div class="saved-item-actions">
+                <button class="m3-btn-icon copy-btn" data-id="${item.id}" title="复制">📋</button>
+                <button class="m3-btn-icon delete-btn" data-id="${item.id}" title="删除">🗑️</button>
+              </div>
+            </div>
+          `;
+        }
+        html += `</div>`;
+      }
+      container.innerHTML = html;
+
+      container.querySelectorAll('.copy-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = e.currentTarget.dataset.id;
+          const item = savedList.find(i => i.id === id);
+          if (item) {
+            const text = buildKaomoji(item.parts);
+            copyToClipboard(text);
+          }
+        });
+      });
+
+      container.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          const id = e.currentTarget.dataset.id;
+          if (confirm('确定要删除这个颜文字吗？')) {
+            await deleteKaomoji(id);
+            savedList = await getAllKaomoji();
+            renderSavedList();
+          }
+        });
+      });
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // =============================================================
+    // 7. 复制 & Toast
+    // =============================================================
+    function copyToClipboard(text) {
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('✅ 已复制！');
+        }).catch(() => {
+          fallbackCopy(text);
+        });
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('✅ 已复制！');
+      } catch (_) {
+        showToast('⚠️ 复制失败，请手动复制');
+      }
+      document.body.removeChild(ta);
+    }
+
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('show');
+      }, 2000);
+    }
+
+    // =============================================================
+    // 8. 自制保存弹窗
+    // =============================================================
+    function showSaveDialog() {
+      const scrim = document.getElementById('saveDialogScrim');
+      const nameInput = document.getElementById('dialogName');
+      const categorySelect = document.getElementById('dialogCategory');
+
+      categorySelect.innerHTML = '';
+      for (const cat of CATEGORIES) {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        categorySelect.appendChild(opt);
+      }
+      categorySelect.value = '✨ Cute';
+
+      nameInput.value = '我的颜文字';
+      nameInput.select();
+
+      scrim.classList.add('show');
+      setTimeout(() => nameInput.focus(), 100);
+
+      const confirmBtn = document.getElementById('dialogConfirmBtn');
+      const cancelBtn = document.getElementById('dialogCancelBtn');
+
+      const newConfirm = () => {
+        const name = nameInput.value.trim() || '未命名';
+        const category = categorySelect.value;
+        closeDialog();
+        performSave(name, category);
+      };
+
+      const newCancel = () => {
+        closeDialog();
+      };
+
+      confirmBtn.replaceWith(confirmBtn.cloneNode(true));
+      cancelBtn.replaceWith(cancelBtn.cloneNode(true));
+
+      const newConfirmBtn = document.getElementById('dialogConfirmBtn');
+      const newCancelBtn = document.getElementById('dialogCancelBtn');
+
+      newConfirmBtn.addEventListener('click', newConfirm);
+      newCancelBtn.addEventListener('click', newCancel);
+
+      scrim.addEventListener('click', (e) => {
+        if (e.target === scrim) {
+          closeDialog();
+        }
+      }, { once: true });
+
+      const onKeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          newConfirm();
+        }
+        if (e.key === 'Escape') {
+          newCancel();
+        }
+      };
+      document.addEventListener('keydown', onKeydown);
+
+      const origClose = closeDialog;
+      closeDialog = function() {
+        document.removeEventListener('keydown', onKeydown);
+        origClose();
+      };
+    }
+
+    function closeDialog() {
+      document.getElementById('saveDialogScrim').classList.remove('show');
+    }
+
+    async function performSave(name, category) {
+      const record = {
+        id: Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+        name: name,
+        category: category,
+        parts: { ...currentParts },
+        timestamp: Date.now()
+      };
+
+      try {
+        await saveKaomoji(record);
+        savedList = await getAllKaomoji();
+        renderSavedList();
+        showToast('💾 保存成功！');
+      } catch (err) {
+        showToast('⚠️ 保存失败：' + err.message);
+      }
+    }
+
+    // =============================================================
+    // 9. 重置
+    // =============================================================
+    function resetParts() {
+      const partsLib = loadPartsLibrary();
+      for (const key of PART_ORDER) {
+        if (key === 'leftEye' || key === 'rightEye' || key === 'mouth') {
+          const candidates = partsLib[key].filter(s => s !== '');
+          currentParts[key] = candidates.length > 0 ? candidates[0] : '';
+        } else {
+          currentParts[key] = '';
+        }
+      }
+      try {
+        localStorage.removeItem('kaomoji_edit_state');
+      } catch (_) { /* ignore */ }
+      updatePreview();
+      renderPartsCard();
+      showToast('🔄 已重置');
+    }
+
+    // =============================================================
+    // 10. 预览区点击复制
+    // =============================================================
+    function setupPreviewCopy() {
+      const display = document.getElementById('previewDisplay');
+      display.addEventListener('click', () => {
+        const text = buildKaomoji(currentParts);
+        copyToClipboard(text);
+      });
+    }
+
+    // =============================================================
+    // 11. 初始化
+    // =============================================================
+    async function init() {
+      if ('serviceWorker' in navigator) {
+        try {
+          const reg = await navigator.serviceWorker.register('sw.js');
+          console.log('📡 SW 注册成功:', reg.scope);
+        } catch (err) {
+          console.warn('⚠️ SW 注册失败:', err);
+        }
+      }
+
+      if (navigator.storage && navigator.storage.persist) {
+        try {
+          const granted = await navigator.storage.persist();
+          console.log('💾 持久化存储:', granted ? '✅ 已授予' : '❌ 未授予');
+        } catch (_) { /* ignore */ }
+      }
+
+      initCurrentParts();
+
+      try {
+        db = await openDB();
+        savedList = await getAllKaomoji();
+      } catch (err) {
+        console.warn('⚠️ IndexedDB 初始化失败:', err);
+        savedList = [];
+      }
+
+      updatePreview();
+      renderPartsTabs();
+      renderPartsCard();
+      renderSavedList();
+      setupPreviewCopy();
+
+      document.getElementById('saveBtn').addEventListener('click', showSaveDialog);
+
+      // 重置按钮（已存在于 reset-row 中，只需绑定事件）
+      document.getElementById('resetBtn').addEventListener('click', resetParts);
+
+      console.log('✨ 颜文字工坊已启动！');
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  </script>
+
+</body>
+</html>
